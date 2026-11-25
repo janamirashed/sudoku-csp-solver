@@ -1,4 +1,4 @@
-// game.js — sudoku csp controller with arc consistency and search tree tracer
+// game.js — sudoku csp controller with arc consistency, same-number highlighting, and real-time conflict checking
 
 const ROWS = 9;
 const COLS = 9;
@@ -76,6 +76,65 @@ async function postAPI(endpoint, data = {}) {
 }
 
 
+// checks if any duplicate numbers exist in rows, cols, or 3x3 boxes
+function findConflicts(boardData) {
+  const conflicts = [];
+
+  // check rows
+  for (let r = 0; r < ROWS; r++) {
+    const seen = {};
+    for (let c = 0; c < COLS; c++) {
+      const val = boardData[r][c];
+      if (val !== 0) {
+        if (seen[val] !== undefined) {
+          conflicts.push({ cell1: [r, seen[val]], cell2: [r, c], val });
+        } else {
+          seen[val] = c;
+        }
+      }
+    }
+  }
+
+  // check columns
+  for (let c = 0; c < COLS; c++) {
+    const seen = {};
+    for (let r = 0; r < ROWS; r++) {
+      const val = boardData[r][c];
+      if (val !== 0) {
+        if (seen[val] !== undefined) {
+          conflicts.push({ cell1: [seen[val], c], cell2: [r, c], val });
+        } else {
+          seen[val] = r;
+        }
+      }
+    }
+  }
+
+  // check 3x3 boxes
+  for (let br = 0; br < 9; br += 3) {
+    for (let bc = 0; bc < 9; bc += 3) {
+      const seen = {};
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const row = br + r;
+          const col = bc + c;
+          const val = boardData[row][col];
+          if (val !== 0) {
+            if (seen[val] !== undefined) {
+              conflicts.push({ cell1: seen[val], cell2: [row, col], val });
+            } else {
+              seen[val] = [row, col];
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return conflicts;
+}
+
+
 // builds the 9x9 grid in the dom
 function initBoard() {
   boardEl.innerHTML = "";
@@ -97,19 +156,31 @@ function initBoard() {
     }
   }
 
-  // global keyboard listener for cell editing in Mode 2 and Interactive mode
+  // global keyboard listener for cell editing
   document.addEventListener("keydown", handleKeyDown);
 }
 
 
-// updates cell values, prefilled classes, and highlight states
-function renderBoard(boardData = grid, highlightCell = null, conflicts = []) {
+// updates cell values, same-number highlights, peer crosshair, and conflict highlights
+function renderBoard(boardData = grid, highlightCell = null) {
+  const activeConflicts = findConflicts(boardData);
   const conflictSet = new Set(
-    conflicts.flatMap((cf) => [
+    activeConflicts.flatMap((cf) => [
       `${cf.cell1[0]},${cf.cell1[1]}`,
       `${cf.cell2[0]},${cf.cell2[1]}`,
     ])
   );
+
+  // update status subtext if conflicts exist
+  if (activeConflicts.length > 0) {
+    statusSub.textContent = `Conflict: Duplicate ${activeConflicts[0].val}!`;
+    statusSub.classList.add("error");
+  } else {
+    statusSub.classList.remove("error");
+  }
+
+  // value of currently selected cell (if non-zero) to highlight all identical numbers across the board
+  const selectedVal = (selectedCell && boardData[selectedCell.row][selectedCell.col]) || 0;
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -123,20 +194,39 @@ function renderBoard(boardData = grid, highlightCell = null, conflicts = []) {
         cell.classList.add("cell-border-bottom");
       }
 
+      // pre-filled clue vs user / ai entered number
       if (initialGrid[r][c] !== 0) {
         cell.classList.add("prefilled");
       } else if (val !== 0) {
         cell.classList.add("solved-ai");
       }
 
+      // peer crosshair: only highlight row/col/box of the selected cell
+      if (selectedCell) {
+        const sameRow = selectedCell.row === r;
+        const sameCol = selectedCell.col === c;
+        const sameBox =
+          Math.floor(selectedCell.row / 3) === Math.floor(r / 3) &&
+          Math.floor(selectedCell.col / 3) === Math.floor(c / 3);
+        if (sameRow || sameCol || sameBox) cell.classList.add("peer-highlight");
+      }
+
+      // same-number highlight: highlights wherever all identical digits are placed
+      if (selectedVal !== 0 && val === selectedVal) {
+        cell.classList.add("same-number");
+      }
+
+      // active selected cell
       if (selectedCell && selectedCell.row === r && selectedCell.col === c) {
         cell.classList.add("selected");
       }
 
+      // AC-3 revision animation highlight
       if (highlightCell && highlightCell[0] === r && highlightCell[1] === c) {
         cell.classList.add("highlight-revised");
       }
 
+      // red conflict highlight for invalid duplicates
       if (conflictSet.has(`${r},${c}`)) {
         cell.classList.add("conflict");
       }
@@ -145,7 +235,7 @@ function renderBoard(boardData = grid, highlightCell = null, conflicts = []) {
 }
 
 
-// selects a cell for user input
+// selects a cell for user input and highlights all identical numbers + peers
 function selectCell(r, c) {
   selectedCell = { row: r, col: c };
   renderBoard();
@@ -164,17 +254,19 @@ async function handleKeyDown(e) {
     const val = parseInt(e.key, 10);
     grid[row][col] = val;
 
-    // interactive mode: real-time constraint validation check
+    renderBoard();
+
+    // in interactive mode: check backend validity
     if (currentMode === "interactive") {
       const res = await postAPI("/api/check-cell", { row, col, value: val, board: grid });
       if (res && res.is_valid === false) {
         statusSub.textContent = `Constraint violated at (${row + 1}, ${col + 1})!`;
+        statusSub.classList.add("error");
       } else {
         statusSub.textContent = `Valid move at (${row + 1}, ${col + 1})`;
+        statusSub.classList.remove("error");
       }
     }
-
-    renderBoard();
   } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
     grid[row][col] = 0;
     renderBoard();
@@ -187,6 +279,7 @@ async function generatePuzzle() {
   stopPlayback();
   const diff = diffSelect.value;
   statusSub.textContent = `Generating ${diff} puzzle...`;
+  statusSub.classList.remove("error");
 
   const res = await postAPI("/api/generate", { difficulty: diff });
   if (res.success && res.board) {
@@ -204,17 +297,20 @@ async function generatePuzzle() {
 // validates current board state and solvability
 async function validatePuzzle() {
   statusSub.textContent = "Validating board...";
-  const res = await postAPI("/api/validate", { board: grid });
+  statusSub.classList.remove("error");
 
+  const res = await postAPI("/api/validate", { board: grid });
   if (res.success) {
     if (res.is_valid) {
       statusSub.textContent = "Board is valid & solvable!";
+      statusSub.classList.remove("error");
       stepNarrative.textContent = "Validation passed: No duplicate constraints and puzzle is solvable.";
-      renderBoard(grid, null, []);
+      renderBoard(grid);
     } else {
       statusSub.textContent = "Board is invalid!";
+      statusSub.classList.add("error");
       stepNarrative.textContent = `Validation failed: ${res.message}`;
-      renderBoard(grid, null, res.conflicts || []);
+      renderBoard(grid);
     }
   }
 }
@@ -224,6 +320,7 @@ async function validatePuzzle() {
 async function solvePuzzle() {
   stopPlayback();
   statusSub.textContent = "Solving CSP...";
+  statusSub.classList.remove("error");
 
   const res = await postAPI("/api/solve", { board: grid });
   if (res.success) {
@@ -246,6 +343,7 @@ async function solvePuzzle() {
     }
   } else {
     statusSub.textContent = "Solving failed";
+    statusSub.classList.add("error");
     stepNarrative.textContent = res.error || "No solution found.";
   }
 }
@@ -359,7 +457,7 @@ function drawTree(rootNode) {
     circle.setAttribute("cx", x);
     circle.setAttribute("cy", y);
     circle.setAttribute("r", nodeRadius);
-    circle.setAttribute("fill", node.status === "backtrack" ? "#fd6687" : "#ffce67");
+    circle.setAttribute("fill", node.status === "backtrack" ? "#fd6687" : "#ede9fe");
     circle.setAttribute("stroke", "#000");
     circle.setAttribute("stroke-width", "2.5");
     treeSvg.appendChild(circle);
@@ -371,6 +469,7 @@ function drawTree(rootNode) {
     text.setAttribute("text-anchor", "middle");
     text.setAttribute("font-size", "10px");
     text.setAttribute("font-weight", "bold");
+    text.setAttribute("fill", "#000");
     text.textContent = node.value || (node.depth === 0 ? "R" : "");
     treeSvg.appendChild(text);
 
@@ -394,13 +493,17 @@ modeSelect.addEventListener("change", (e) => {
   if (currentMode === "mode1") {
     statusLabel.textContent = "MODE 1: AI AGENT";
     statusSub.textContent = "Ready to solve with AC-3";
+    statusSub.classList.remove("error");
   } else if (currentMode === "mode2") {
     statusLabel.textContent = "MODE 2: USER INPUT";
     statusSub.textContent = "Click cells and type 1-9 to build puzzle";
+    statusSub.classList.remove("error");
   } else if (currentMode === "interactive") {
     statusLabel.textContent = "INTERACTIVE PLAY";
     statusSub.textContent = "Type numbers to check constraints in real-time";
+    statusSub.classList.remove("error");
   }
+  renderBoard();
 });
 
 
@@ -419,6 +522,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resetMetrics();
     renderBoard();
     statusSub.textContent = "Board cleared";
+    statusSub.classList.remove("error");
   });
 
   btnStepFirst.addEventListener("click", () => goToStep(0));

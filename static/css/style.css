@@ -1,7 +1,8 @@
 /* playful neo-brutalist theme with light violet / purple background */
 
 :root {
-  --bg-main: #c4b5fd; /* soft pastel violet / purple */
+  --bg-main: #c4b5fd;
+  /* soft pastel violet / purple */
   --bg-surface: #ffffff;
   --color-black: #000000;
   --color-white: #ffffff;
@@ -13,7 +14,10 @@
   --accent-pink: #fd6687;
   --accent-green: #34d399;
   --accent-blue: #38bdf8;
+
   --cell-prefilled: #ede9fe;
+  --cell-peer: #c4bef5; /* slightly darker lavender for the row/col/box crosshair */
+  --cell-same-number: #fef3c7;
   --cell-conflict: #fee2e2;
 
   --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -81,20 +85,22 @@ body {
   flex-wrap: wrap;
 }
 
-.mode-control, .diff-control {
+.mode-control,
+.diff-control {
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.mode-control label, .diff-control label {
+.mode-control label,
+.diff-control label {
   font-size: 0.85rem;
   font-weight: 800;
   color: var(--color-black);
   letter-spacing: 0.5px;
 }
 
-/* clean, styled dropdown matching connect-4 inputs */
+/* clean styled dropdowns */
 .top-select {
   padding: 7px 30px 7px 12px;
   font-size: 0.88rem;
@@ -109,6 +115,7 @@ body {
   outline: none;
   appearance: none;
   -webkit-appearance: none;
+  color-scheme: light;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23000' d='M5 6L0 0h10z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: calc(100% - 10px) center;
@@ -159,7 +166,7 @@ body {
   box-shadow: 0 2px 0 var(--color-black);
 }
 
-/* solve button: vibrant accent matching purple theme */
+/* solve button: vibrant purple accent */
 .btn-solve-pill {
   background-color: var(--accent-purple);
   color: var(--color-white);
@@ -168,11 +175,6 @@ body {
 
 .btn-solve-pill:hover {
   background-color: var(--accent-purple-hover);
-}
-
-.pill-sm {
-  padding: 4px 12px;
-  font-size: 0.76rem;
 }
 
 /* playfield container */
@@ -227,7 +229,7 @@ body {
   font-family: var(--font-mono);
   color: var(--color-black);
   cursor: pointer;
-  transition: background-color 0.12s ease;
+  transition: background-color 0.12s ease, transform 0.1s ease;
   position: relative;
 }
 
@@ -239,14 +241,16 @@ body {
 .sudoku-cell:nth-child(3n) {
   border-right: 3px solid var(--color-black);
 }
+
 .sudoku-cell:nth-child(9n) {
   border-right: none;
 }
+
 .cell-border-bottom {
   border-bottom: 3px solid var(--color-black);
 }
 
-/* cell state colors */
+/* cell state colors: pre-filled vs solved */
 .sudoku-cell.prefilled {
   background-color: var(--cell-prefilled);
   color: #5b21b6;
@@ -256,25 +260,37 @@ body {
   color: #059669;
 }
 
-.sudoku-cell.highlight-revised {
-  background-color: #ddd6fe !important;
-  color: #4c1d95 !important;
+/* crosshair highlight for same row, column, or 3x3 box */
+.sudoku-cell.peer-highlight {
+  background-color: var(--cell-peer);
 }
 
-.sudoku-cell.conflict {
-  background-color: var(--cell-conflict) !important;
-  color: #b91c1c !important;
+/* same-number highlight across entire board (e.g. all 1s, 7s, etc.) */
+.sudoku-cell.same-number {
+  background-color: var(--cell-same-number) !important;
+  color: #92400e !important;
 }
 
+/* active selected cell */
 .sudoku-cell.selected {
   outline: 3.5px solid var(--accent-purple);
   outline-offset: -3.5px;
-  background-color: #f5f3ff;
+  background-color: #ddd6fe !important;
+  z-index: 2;
+}
+
+/* conflict / duplicate error (red with subtle shake) */
+.sudoku-cell.conflict {
+  background-color: var(--cell-conflict) !important;
+  color: #dc2626 !important;
+  outline: 3px solid #dc2626 !important;
+  outline-offset: -3px;
+  z-index: 3;
 }
 
 /* status marker card anchored below board */
 .status-marker {
-  width: 320px;
+  width: 340px;
   background-color: var(--color-black);
   border: 3.5px solid var(--color-black);
   box-shadow: 0 6px 0 var(--color-black);
@@ -286,6 +302,7 @@ body {
   justify-content: center;
   margin-top: -20px;
   z-index: 5;
+  text-align: center;
 }
 
 .status-label {
@@ -296,9 +313,14 @@ body {
 }
 
 .status-sub {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 900;
   color: var(--color-white);
+  margin-top: 2px;
+}
+
+.status-sub.error {
+  color: #f87171 !important;
 }
 
 /* bottom panels */
