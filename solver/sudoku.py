@@ -1,7 +1,7 @@
 # sudoku board representation and helper utilities
 # handles the 9x9 grid, coordinates, peer lookups, and basic validation
 
-from typing import List, Tuple, Set, Dict, Optional, Union
+from typing import List, Tuple, Set, Dict, Optional, Union, Any
 
 # coordinate type: (row, col) with 0-indexed values 0..8
 Coord = Tuple[int, int]
@@ -22,7 +22,7 @@ def get_peers(r: int, c: int) -> Set[Coord]:
         if row != r:
             peers.add((row, c))
 
-    # 3x3 subgrid box peers (remaining cells in the same 3x3 box)
+    # 3x3 box peers (remaining cells in the same 3x3 box which are 4 as 2 are covered by col and 2 by row)
     box_r, box_c = (r // 3) * 3, (c // 3) * 3
     for row in range(box_r, box_r + 3):
         for col in range(box_c, box_c + 3):
@@ -39,7 +39,7 @@ PEERS: Dict[Coord, Set[Coord]] = {
     for c in range(9)
 }
 
-# precompute row, column, and 3x3 box coordinate groups (units)
+# precompute row, column, and 3x3 box coordinate groups (units: 9+9+9)
 ROWS: List[List[Coord]] = [[(r, c) for c in range(9)] for r in range(9)]
 COLS: List[List[Coord]] = [[(r, c) for r in range(9)] for c in range(9)]
 BOXES: List[List[Coord]] = [
@@ -82,20 +82,42 @@ class SudokuBoard:
         return self.grid[r][c] == 0
 
     def is_valid_move(self, r: int, c: int, val: int) -> bool:
-        # checks if placing val at (r, c) violates any row, column, or 3x3 box rule
-        # TODO: check peers to ensure val does not already appear in same row, col, or box
-        pass
+        # pre-check for a single candidate move before placing val at (r, c)
+        # used by the solver/interactive check to test one cell; returns True/False only
+        for (pr, pc) in PEERS[(r, c)]:
+            if self.grid[pr][pc] == val:
+                return False
+        return True
 
-    def find_conflicts(self) -> List[Dict[str, any]]:
-        # scans the board and returns any duplicate numbers within rows, cols, or 3x3 boxes
-        # used for input validation and interactive bonus mode
-        # TODO: iterate units and return list of conflict descriptors
-        pass
+    def find_conflicts(self) -> List[Dict[str, Any]]:
+        # full-board scan for duplicates already on the grid across all rows, cols, and 3x3 boxes
+        # unlike is_valid_move, returns exact conflicting cell pairs so the ui can highlight both in red
+        # used for mode 2 board validation, interactive conflict highlighting, and is_complete()
+        conflicts = []
+        for unit in ALL_UNITS:
+            seen = {}  # maps digit -> first coord that placed it
+            for (r, c) in unit:
+                val = self.grid[r][c]
+                if val == 0:
+                    continue  # skip empty cells
+                if val in seen:
+                    # duplicate found: record both conflicting cells
+                    conflicts.append({
+                        "cell1": list(seen[val]),
+                        "cell2": [r, c],
+                        "val": val,
+                    })
+                else:
+                    seen[val] = (r, c)
+        return conflicts
 
     def is_complete(self) -> bool:
-        # returns True if all 81 cells are non-zero and no constraints are violated
-        # TODO: check completeness
-        pass
+        # returns True if all 81 cells are filled and the board has no conflicts
+        for r in range(9):
+            for c in range(9):
+                if self.grid[r][c] == 0:
+                    return False  # still has empty cells
+        return len(self.find_conflicts()) == 0
 
     def to_grid(self) -> List[List[int]]:
         # returns a clean copy of the 9x9 list
