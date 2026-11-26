@@ -102,18 +102,32 @@ class CSPTracer:
 
     def record_step(self, step_type: str, **kwargs) -> None:
         # appends a step to trace history if under max_steps
-        # TODO: construct TraceStep and append to self.steps
-        pass
+        if len(self.steps) >= self.max_steps:
+            return
+        self._step_counter += 1
+        step = TraceStep(step_id=self._step_counter, step_type=step_type, **kwargs)
+        self.steps.append(step)
 
     def push_tree_node(self, cell: Coord, value: int, depth: int) -> TreeNode:
         # adds branch in search tree
-        # TODO: create child node and update current_tree_path
-        pass
+        self._node_counter += 1
+        node = TreeNode(
+            node_id=self._node_counter,
+            depth=depth,
+            cell=cell,
+            value=value,
+            status="exploring",
+        )
+        self.current_tree_path[-1].add_child(node)
+        self.current_tree_path.append(node)
+        return node
 
     def pop_tree_node(self, status: str = "backtrack", reason: str = "") -> None:
         # marks node status and pops back up to parent
-        # TODO: pop from current_tree_path and update status
-        pass
+        if len(self.current_tree_path) > 1:  # never pop root_node
+            node = self.current_tree_path.pop()
+            node.status = status
+            node.reason = reason
 
     def to_dict(self) -> Dict[str, Any]:
         # bundles metrics, step list, and tree for json response
