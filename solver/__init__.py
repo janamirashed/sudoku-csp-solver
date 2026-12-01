@@ -1,26 +1,20 @@
-# package exports for sudoku csp solver
-
-from .sudoku import SudokuBoard, Coord, PEERS, ALL_UNITS
-from .csp import SudokuCSP, Arc
+# solver package: re-exports everything app.py imports
+from .sudoku import SudokuBoard, PEERS
+from .csp import SudokuCSP
+from .tracer import CSPTracer
 from .ac3 import ac3, revise, solve_ac3
-from .backtracking import solve_sudoku, validate_puzzle
+from .backtracking import solve_sudoku, validate_puzzle, backtracking
 from .generator import generate_sudoku
-from .tracer import CSPTracer, TraceStep, TreeNode
 
 __all__ = [
     "SudokuBoard",
-    "Coord",
-    "PEERS",
-    "ALL_UNITS",
     "SudokuCSP",
-    "Arc",
+    "CSPTracer",
     "ac3",
     "revise",
     "solve_ac3",
     "solve_sudoku",
     "validate_puzzle",
+    "backtracking",
     "generate_sudoku",
-    "CSPTracer",
-    "TraceStep",
-    "TreeNode",
 ]

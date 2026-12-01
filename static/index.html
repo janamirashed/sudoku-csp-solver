@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sudoku CSP Solver</title>
+  <link rel="stylesheet" href="/static/style.css?v=6">
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- top navigation bar -->
+    <header class="top-nav">
+      <h1 class="game-title">SUDOKU CSP</h1>
+
+      <div class="top-controls">
+        <div class="mode-control">
+          <label for="mode-select">MODE:</label>
+          <select id="mode-select" class="top-select">
+            <option value="mode1" selected>Mode 1: AI Agent</option>
+            <option value="mode2">Mode 2: User Input</option>
+            <option value="interactive">Interactive Play</option>
+          </select>
+        </div>
+
+        <div class="diff-control">
+          <label for="diff-select">DIFFICULTY:</label>
+          <select id="diff-select" class="top-select">
+            <option value="easy" selected>Easy</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+
+        <button id="btn-generate" class="pill-btn">GENERATE</button>
+        <button id="btn-solve" class="pill-btn btn-solve-pill">SOLVE CSP</button>
+        <button id="btn-validate" class="pill-btn">VALIDATE</button>
+        <button id="btn-clear" class="pill-btn">CLEAR</button>
+      </div>
+    </header>
+
+    <!-- two-column layout: board left, metrics + trace right -->
+    <div class="main-layout">
+      <main class="playfield">
+        <div class="board-column">
+          <div class="board-frame">
+            <div class="sudoku-grid" id="sudoku-board"></div>
+          </div>
+
+          <div class="status-marker" id="status-marker">
+            <span class="status-label" id="status-label">MODE 1: AI AGENT</span>
+            <span class="status-sub" id="status-sub">Ready to solve</span>
+          </div>
+        </div>
+      </main>
+
+      <section class="bottom-panels">
+        <!-- details & csp metrics box -->
+        <div class="content-box details-box">
+          <div class="box-header">
+            <h2>DETAILS &amp; CSP METRICS</h2>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-chip">
+              <span class="metric-name">Solve Time</span>
+              <strong class="metric-val" id="stat-time">—</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-name">AC-3 Revisions</span>
+              <strong class="metric-val" id="stat-revisions">—</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-name">Pruned Values</span>
+              <strong class="metric-val" id="stat-prunings">—</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-name">Backtracks</span>
+              <strong class="metric-val" id="stat-backtracks">—</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- solver reasoning trace & tree box -->
+        <div class="content-box tree-box" id="tree-box-panel">
+          <div class="box-header">
+            <div class="header-left-group">
+              <h2>SOLVER REASONING TRACE</h2>
+              <span id="step-counter" class="step-badge">Step 0 / 0</span>
+              <span id="phase-badge" class="phase-badge phase-idle">IDLE</span>
+            </div>
+
+            <button
+              id="btn-download-log"
+              class="btn-ctrl btn-log-icon"
+              disabled
+              title="Download full AC-3 arc log (.log)"
+              aria-label="Download AC-3 log file"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- step-by-step playback controls bar -->
+          <div class="playback-bar">
+            <div class="playback-buttons">
+              <button id="btn-step-prev" class="btn-ctrl" title="Previous Step">◀</button>
+              <button id="btn-step-play" class="btn-ctrl btn-play-pill" title="Play / Pause">▶ PLAY</button>
+              <button id="btn-step-next" class="btn-ctrl" title="Next Step">▶</button>
+            </div>
+
+            <div class="playback-timeline">
+              <input type="range" id="step-slider" min="0" max="0" value="0" class="step-slider">
+            </div>
+
+            <div class="speed-select-group">
+              <label for="speed-select">SPEED:</label>
+              <select id="speed-select" class="speed-select">
+                <option value="800">0.5x</option>
+                <option value="400" selected>1x</option>
+                <option value="150">2x</option>
+                <option value="50">Fast</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- live narrative ticker -->
+          <div class="step-narrative" id="step-narrative">
+            Select or generate a puzzle, then click "SOLVE CSP" to watch Phase 1 (Initial AC-3) and Phase 2 (MRV / LCV + MAC) step-by-step!
+          </div>
+
+          <!-- tree & proof container -->
+          <div class="tree-viewport" id="tree-viewport">
+            <div id="why-tree" class="why-tree"></div>
+            <div id="search-tree-svg" class="search-tree-wrap"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/static/game.js?v=6"></script>
+</body>
+</html>
