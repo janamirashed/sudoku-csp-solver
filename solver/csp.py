@@ -39,9 +39,6 @@ class SudokuCSP:
     def is_solved(self) -> bool:
         return self.to_board().is_complete()
 
-    def is_consistent(self) -> bool:
-        return all(len(self.domains[var]) > 0 for var in self.variables)
-
     def to_board(self) -> SudokuBoard:
         board = SudokuBoard()
         for (r, c) in self.variables:

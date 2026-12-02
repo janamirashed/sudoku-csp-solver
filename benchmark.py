@@ -18,12 +18,12 @@ ASSIGNMENT_FIGURE_1 = [
 
 
 def evaluate_board(board: SudokuBoard) -> Dict[str, Any]:
-    # 1. Pure timing run (without tracer overhead)
+    # Pure timing run (without tracer overhead)
     start = time.perf_counter()
     solved, _ = solve_sudoku(board.clone())
     elapsed_ms = (time.perf_counter() - start) * 1000.0
 
-    # 2. Traced run to collect CSP search & AC-3 metrics (disable disk write)
+    # Traced run to collect CSP search & AC-3 metrics (disable disk write)
     tracer = CSPTracer(max_steps=10000, log_filepath="")
     solve_sudoku(board.clone(), tracer)
 

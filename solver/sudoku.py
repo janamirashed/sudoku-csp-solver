@@ -1,29 +1,27 @@
-from typing import List, Tuple, Set, Dict, Optional, Union, Any
+from typing import List, Tuple, Dict, Optional, Union, Any
 
 Coord = Tuple[int, int]
 
-def get_peers(r: int, c: int) -> Set[Coord]:
-    peers = set()
-    # row peers
-    for col in range(9):
-        if col != c:  peers.add((r, col))
-
-    # column peers
-    for row in range(9):
-        if row != r:  peers.add((row, c))
-
-    # 3x3 box peers
+def get_peers(r: int, c: int) -> List[Coord]:
+    peers: List[Coord] = []
+    seen = {(r, c)}
     box_r, box_c = (r // 3) * 3, (c // 3) * 3
-    for row in range(box_r, box_r + 3):
-        for col in range(box_c, box_c + 3):
-            if (row, col) != (r, c):
-                peers.add((row, col))
+
+    for row in range(9):
+        for col in range(9):
+            coord = (row, col)
+            if coord in seen:
+                continue
+            in_box = (box_r <= row < box_r + 3) and (box_c <= col < box_c + 3)
+            if row == r or col == c or in_box:
+                seen.add(coord)
+                peers.append(coord)
 
     return peers
 
 
 # precompute peers for all 81 cells once for fast lookup
-PEERS: Dict[Coord, Set[Coord]] = {
+PEERS: Dict[Coord, List[Coord]] = {
     (r, c): get_peers(r, c)
     for r in range(9)
     for c in range(9)
